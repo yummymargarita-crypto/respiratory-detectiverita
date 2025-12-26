@@ -1,0 +1,294 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Respiratory Detective</title>
+
+<style>
+/* Tailwind-like utility styling */
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: linear-gradient(135deg, #eff6ff, #ecfeff);
+}
+.container {
+  max-width: 1100px;
+  margin: auto;
+  padding: 1rem;
+}
+.card {
+  background: white;
+  border-radius: 1rem;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+}
+.btn {
+  width: 100%;
+  padding: 0.75rem;
+  font-size: 1rem;
+  border-radius: 0.75rem;
+  border: 2px solid #d1d5db;
+  background: white;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.btn:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+.btn-primary {
+  background: #2563eb;
+  color: white;
+  border: none;
+}
+.btn-primary:hover {
+  background: #1d4ed8;
+}
+.hidden { display: none; }
+.grid {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 768px) {
+  .grid-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.easy { background:#dcfce7; color:#166534; }
+.medium { background:#fef9c3; color:#854d0e; }
+.hard { background:#fee2e2; color:#7f1d1d; }
+.correct {
+  background:#dcfce7;
+  border:2px solid #16a34a;
+}
+.incorrect {
+  background:#fee2e2;
+  border:2px solid #dc2626;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<!-- MENU -->
+<div class="card" id="menu">
+  <h1>🩺 The Respiratory Detective</h1>
+  <p>
+    You are a pulmonary specialist. Use spirometry, lung volumes, and clinical clues
+    to diagnose respiratory disease.
+  </p>
+  <button class="btn btn-primary" onclick="startGame()">Start Diagnosing</button>
+</div>
+
+<!-- GAME -->
+<div class="hidden" id="game">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 id="caseTitle"></h2>
+      <span id="difficulty" class="badge"></span>
+    </div>
+    <p><b>Score:</b> <span id="scoreDisplay"></span></p>
+  </div>
+
+  <div class="card">
+    <h3>Patient Information</h3>
+    <p id="patient"></p>
+    <p id="symptoms"></p>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h3>Spirometry</h3>
+      <p id="spirometry"></p>
+    </div>
+    <div class="card">
+      <h3>Lung Volumes</h3>
+      <p id="volumes"></p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Spirometry Curve</h3>
+    <div id="curve"></div>
+  </div>
+
+  <div class="card">
+    <h3>Your Diagnosis</h3>
+    <div id="answers"></div>
+  </div>
+
+  <div id="feedback" class="card hidden"></div>
+  <button id="nextBtn" class="btn btn-primary hidden" onclick="nextCase()">Next</button>
+</div>
+
+<!-- RESULTS -->
+<div class="card hidden" id="results">
+  <h1>🏆 Results</h1>
+  <h2 id="scoreText"></h2>
+  <p id="gradeText"></p>
+  <button class="btn btn-primary" onclick="restart()">Play Again</button>
+</div>
+
+</div>
+
+<script>
+const cases = [
+  {
+    difficulty:"Easy",
+    patient:"45-year-old male smoker",
+    symptoms:"Chronic cough, wheezing, shortness of breath for 2 years",
+    spirometry:"FEV1 55% • FVC 75% • FEV1/FVC 0.65",
+    volumes:"TLC ↑ • RV ↑ • FRC ↑",
+    answer:"COPD (Obstructive)",
+    explanation:"Reduced FEV1/FVC with increased lung volumes indicates obstructive disease. Smoking history strongly supports COPD.",
+    curve:"obstructive"
+  },
+  {
+    difficulty:"Easy",
+    patient:"28-year-old female",
+    symptoms:"Episodic wheezing and chest tightness, worse at night and with exercise",
+    spirometry:"FEV1 68% • FVC 85% • FEV1/FVC 0.68",
+    volumes:"RV ↑ • FRC ↑",
+    answer:"Asthma (Obstructive)",
+    explanation:"Obstructive pattern with episodic symptoms and triggers is classic for asthma.",
+    curve:"obstructive"
+  },
+  {
+    difficulty:"Medium",
+    patient:"62-year-old female with autoimmune disease",
+    symptoms:"Progressive dyspnea and dry cough for 6 months",
+    spirometry:"FEV1 60% • FVC 55% • FEV1/FVC 0.82",
+    volumes:"TLC ↓ • RV ↓ • FRC ↓",
+    answer:"Pulmonary Fibrosis (Restrictive)",
+    explanation:"Normal/high ratio with reduced volumes indicates restrictive disease such as pulmonary fibrosis.",
+    curve:"restrictive"
+  },
+  {
+    difficulty:"Medium",
+    patient:"55-year-old obese male (BMI 42)",
+    symptoms:"Dyspnea on exertion, orthopnea",
+    spirometry:"FEV1 65% • FVC 62% • FEV1/FVC 0.79",
+    volumes:"FRC markedly ↓",
+    answer:"Obesity (Restrictive)",
+    explanation:"Marked reduction in FRC with preserved ratio is typical of obesity-related restriction.",
+    curve:"restrictive"
+  },
+  {
+    difficulty:"Hard",
+    patient:"58-year-old male with progressive weakness",
+    symptoms:"Weak cough, limb muscle weakness",
+    spirometry:"FEV1 58% • FVC 52% • FEV1/FVC 0.84",
+    volumes:"All volumes ↓",
+    answer:"ALS / Neuromuscular (Restrictive)",
+    explanation:"Restrictive pattern with muscle weakness suggests neuromuscular disease affecting respiration.",
+    curve:"restrictive"
+  }
+];
+
+const options = [
+  "COPD (Obstructive)",
+  "Asthma (Obstructive)",
+  "Pulmonary Fibrosis (Restrictive)",
+  "Obesity (Restrictive)",
+  "ALS / Neuromuscular (Restrictive)"
+];
+
+let i = 0, score = 0;
+
+function startGame(){
+  menu.classList.add("hidden");
+  game.classList.remove("hidden");
+  loadCase();
+}
+
+function loadCase(){
+  const c = cases[i];
+  caseTitle.innerText = `Case ${i+1} of ${cases.length}`;
+  scoreDisplay.innerText = score + " / " + cases.length;
+  patient.innerText = "Patient: " + c.patient;
+  symptoms.innerText = "Symptoms: " + c.symptoms;
+  spirometry.innerText = c.spirometry;
+  volumes.innerText = c.volumes;
+
+  difficulty.innerText = c.difficulty;
+  difficulty.className = "badge " + c.difficulty.toLowerCase();
+
+  curve.innerHTML = c.curve === "obstructive" ? obstructiveSVG() : restrictiveSVG();
+
+  answers.innerHTML = "";
+  options.forEach(o => {
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.innerText = o;
+    b.onclick = () => check(o);
+    answers.appendChild(b);
+  });
+
+  feedback.classList.add("hidden");
+  nextBtn.classList.add("hidden");
+}
+
+function obstructiveSVG(){
+  return `<svg viewBox="0 0 300 200" width="100%">
+    <path d="M30 170 Q80 160 120 100 T270 20" stroke="#ef4444" stroke-width="3" fill="none"/>
+    <path d="M30 170 Q100 140 150 60 T270 10" stroke="#2563eb" stroke-width="2" fill="none" stroke-dasharray="5,5"/>
+  </svg>`;
+}
+function restrictiveSVG(){
+  return `<svg viewBox="0 0 300 200" width="100%">
+    <path d="M30 170 Q90 140 130 80 Q160 40 200 20" stroke="#ef4444" stroke-width="3" fill="none"/>
+    <path d="M30 170 Q100 140 150 60 T270 10" stroke="#2563eb" stroke-width="2" fill="none" stroke-dasharray="5,5"/>
+  </svg>`;
+}
+
+function check(choice){
+  const c = cases[i];
+  feedback.classList.remove("hidden");
+  if(choice === c.answer){
+    feedback.className = "card correct";
+    feedback.innerHTML = "✅ <b>Correct!</b><br>" + c.explanation;
+    score++;
+  } else {
+    feedback.className = "card incorrect";
+    feedback.innerHTML = "❌ <b>Incorrect</b><br><b>Correct:</b> " + c.answer + "<br>" + c.explanation;
+  }
+  nextBtn.classList.remove("hidden");
+}
+
+function nextCase(){
+  i++;
+  if(i < cases.length) loadCase();
+  else showResults();
+}
+
+function showResults(){
+  game.classList.add("hidden");
+  results.classList.remove("hidden");
+  const pct = Math.round((score / cases.length) * 100);
+  scoreText.innerText = `${score} / ${cases.length} (${pct}%)`;
+  gradeText.innerText =
+    pct >= 80 ? "Expert Pulmonologist 🫁" :
+    pct >= 60 ? "Skilled Physician 👨‍⚕️" :
+    "Medical Resident 📘";
+}
+
+function restart(){
+  i = 0; score = 0;
+  results.classList.add("hidden");
+  menu.classList.remove("hidden");
+}
+</script>
+
+</body>
+</html>
